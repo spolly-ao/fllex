@@ -86,6 +86,10 @@ type MCXRequest struct {
 	// identificador em vez de dependermos só do deles. Aceita 1 a 200
 	// caracteres.
 	ExternalReference string `json:"externalReferenceOpcional,omitempty"`
+
+	// SplitFields reparte a cobrança: presente, os campos dele seguem no
+	// corpo; nulo, a cobrança vai sem repartição.
+	*SplitFields
 }
 
 // MCXResponse é a resposta do Multicaixa Express. Ter sucesso significa que o
@@ -100,6 +104,8 @@ type MCXResponse struct {
 	Status string `json:"status"`
 	// ExternalReference é a nossa referência devolvida.
 	ExternalReference string `json:"externalReferenceOpcional"`
+	// Split é o estado da repartição, numa cobrança repartida.
+	Split *SplitInfo `json:"split,omitempty"`
 }
 
 // ReferenceRequest cria uma referência bancária.
@@ -114,6 +120,9 @@ type ReferenceRequest struct {
 	InstantWithdraw bool        `json:"instantWithdraw"`
 	// ExternalReference é a nossa referência. Ver [MCXRequest.ExternalReference].
 	ExternalReference string `json:"externalReferenceOpcional,omitempty"`
+
+	// SplitFields reparte a cobrança. Ver [MCXRequest.SplitFields].
+	*SplitFields
 }
 
 // ReferenceResponse é a referência emitida.
@@ -134,6 +143,8 @@ type ReferenceResponse struct {
 	Message         string `json:"message"`
 	// ExternalReference é a nossa referência devolvida.
 	ExternalReference string `json:"externalReferenceOpcional"`
+	// Split é o estado da repartição, numa cobrança repartida.
+	Split *SplitInfo `json:"split,omitempty"`
 }
 
 // StatusResponse é o estado de um pagamento, seja ele qual for.
@@ -155,6 +166,8 @@ type StatusResponse struct {
 	Message       string  `json:"message"`
 	// ExternalReference é a nossa referência devolvida.
 	ExternalReference string `json:"externalReferenceOpcional"`
+	// Split é o estado da repartição, numa cobrança repartida.
+	Split *SplitInfo `json:"split,omitempty"`
 }
 
 // WebhookEvent é o corpo que o MoMenu envia.
@@ -178,6 +191,8 @@ type WebhookEvent struct {
 	InvoiceURL      string `json:"invoiceUrl"`
 	// ExternalReference é a nossa referência, devolvida em todos os eventos.
 	ExternalReference string `json:"externalReferenceOpcional"`
+	// Split é o estado da repartição, numa cobrança repartida.
+	Split *SplitInfo `json:"split,omitempty"`
 }
 
 // InvoiceListItem é uma factura na listagem. Não traz o telemóvel do cliente,
@@ -226,4 +241,45 @@ type InvoiceDetail struct {
 type GetInvoiceResponse struct {
 	Success bool          `json:"success"`
 	Invoice InvoiceDetail `json:"invoice"`
+}
+
+// SplitFields são os campos da repartição no pedido de cobrança.
+//
+// O líquido (o bruto menos os 2% do MoMenu) reparte-se em duas partes: Value
+// fica na conta de quem cobra, e o resto segue para o IBAN, na hora. IsPercent
+// a falso quer dizer que Value é um valor fixo em kwanzas. Cada parte tem de
+// ter pelo menos 50 Kz, e a do beneficiário sai numa transferência só até
+// 500.000 Kz.
+type SplitFields struct {
+	Split           bool    `json:"split"`
+	IBAN            string  `json:"iban"`
+	IsPercent       bool    `json:"isPercent"`
+	Value           float64 `json:"value"`
+	BeneficiaryName string  `json:"beneficiaryName"`
+	BeneficiaryNif  string  `json:"beneficiaryNif"`
+	Description     string  `json:"description"`
+}
+
+// SplitInfo é a repartição como o MoMenu a devolve na cobrança, na consulta e
+// no aviso. O Status passa de pending a processing, e acaba em completed,
+// partial ou failed.
+type SplitInfo struct {
+	IBAN                  string  `json:"iban"`
+	IsPercent             bool    `json:"isPercent"`
+	Value                 float64 `json:"value"`
+	Date                  string  `json:"date"`
+	GrossAmount           float64 `json:"grossAmount"`
+	FeeAmount             float64 `json:"feeAmount"`
+	NetAmount             float64 `json:"netAmount"`
+	PlatformAmount        float64 `json:"platformAmount"`
+	BeneficiaryAmount     float64 `json:"beneficiaryAmount"`
+	Status                string  `json:"status"`
+	OrderID               string  `json:"orderId"`
+	Description           string  `json:"description"`
+	BeneficiaryName       string  `json:"beneficiaryName"`
+	BeneficiaryNif        string  `json:"beneficiaryNif"`
+	PlatformIBAN          string  `json:"platformIban,omitempty"`
+	PlatformInvoiceNumber string  `json:"platformInvoiceNumber,omitempty"`
+	PlatformInvoiceURL    string  `json:"platformInvoiceUrl,omitempty"`
+	Reason                string  `json:"reason,omitempty"`
 }

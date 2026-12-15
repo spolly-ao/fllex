@@ -19,7 +19,7 @@ go get github.com/spolly-ao/fllex
 | `providers/stripe` | cartão, subscrições recorrentes, Pix em reais | API REST directa, sem SDK; webhooks assinados; o Pix confirma-se no aviso `checkout.session.async_payment_succeeded` |
 | `providers/emis` | Multicaixa Express | directo na EMIS, sem agregador; frame de pagamento, e o callback sem assinatura da EMIS conferido por um endereço de aviso assinado por cobrança (`CallbackSecret`), que deixa também usar referências maiores do que os 15 carateres que a EMIS aceita |
 | `providers/baipaga` | BAI PAGA | directo no banco; autorização por OTP no telemóvel, callback assinado e consulta de estado |
-| `providers/momenu` | Multicaixa Express, referência | kwanza; emite factura fiscal; webhook assinado e chave de idempotência |
+| `providers/momenu` | Multicaixa Express, referência | kwanza; emite factura fiscal; webhook assinado e chave de idempotência; repartição no gateway (`payment.SplitCharger`: uma parte fica com quem cobra e o resto segue na hora para um IBAN, com o estado da transferência na resposta, na consulta e no aviso) |
 | `providers/proxypay` | referência ATM | fila de pagamentos confirmados como rede de segurança |
 | `providers/proxypaydds` | débito directo em conta | mandatos CAP e SAP, fluxo de eventos ordenado |
 | `providers/offline` | transferência, atribuição manual | liquidado fora do sistema, confirmado por um operador |

@@ -64,17 +64,22 @@ func (p *Provider) Charge(ctx context.Context, req payment.ChargeRequest) (payme
 	if !req.Amount.IsPositive() {
 		return payment.ChargeResult{}, payment.ErrAmountNotPositive
 	}
+	return p.cobrar(ctx, req, nil)
+}
+
+// cobrar escolhe o método e cobra, com a repartição quando vem uma.
+func (p *Provider) cobrar(ctx context.Context, req payment.ChargeRequest, split *SplitFields) (payment.ChargeResult, error) {
 	switch req.Method {
 	case payment.MethodMCX:
-		return p.chargeMCX(ctx, req)
+		return p.chargeMCX(ctx, req, split)
 	case payment.MethodReference, "":
-		return p.chargeReference(ctx, req)
+		return p.chargeReference(ctx, req, split)
 	default:
 		return payment.ChargeResult{}, payment.ErrUnsupportedMethod
 	}
 }
 
-func (p *Provider) chargeMCX(ctx context.Context, req payment.ChargeRequest) (payment.ChargeResult, error) {
+func (p *Provider) chargeMCX(ctx context.Context, req payment.ChargeRequest, split *SplitFields) (payment.ChargeResult, error) {
 	res, err := p.client.InitMCX(ctx, MCXRequest{
 		PaymentInfo: PaymentInfo{
 			Amount:      amountOf(req.Amount),
@@ -83,6 +88,7 @@ func (p *Provider) chargeMCX(ctx context.Context, req payment.ChargeRequest) (pa
 		Products:          p.products(req),
 		Customer:          p.customer(req),
 		ExternalReference: referenciaDe(req),
+		SplitFields:       split,
 	}, idempotenciaDe(req))
 	if err != nil {
 		return payment.ChargeResult{}, err
@@ -99,16 +105,18 @@ func (p *Provider) chargeMCX(ctx context.Context, req payment.ChargeRequest) (pa
 		// O `Reference` do resultado é a referência bancária, e no Multicaixa
 		// Express não existe nenhuma. A nossa vai no Raw, que é onde quem
 		// correlaciona a vai buscar.
-		Raw: map[string]any{"externalReference": res.ExternalReference},
+		Raw:   map[string]any{"externalReference": res.ExternalReference},
+		Split: splitDe(res.Split),
 	}, nil
 }
 
-func (p *Provider) chargeReference(ctx context.Context, req payment.ChargeRequest) (payment.ChargeResult, error) {
+func (p *Provider) chargeReference(ctx context.Context, req payment.ChargeRequest, split *SplitFields) (payment.ChargeResult, error) {
 	res, err := p.client.CreateReference(ctx, ReferenceRequest{
 		PaymentInfo:       PaymentInfo{Amount: amountOf(req.Amount)},
 		Products:          p.products(req),
 		Customer:          p.customer(req),
 		ExternalReference: referenciaDe(req),
+		SplitFields:       split,
 	}, idempotenciaDe(req))
 	if err != nil {
 		return payment.ChargeResult{}, err
@@ -127,6 +135,7 @@ func (p *Provider) chargeReference(ctx context.Context, req payment.ChargeReques
 		Entity:    res.Entity,
 		DueDate:   res.DueDate,
 		Raw:       map[string]any{"operationId": res.OperationID},
+		Split:     splitDe(res.Split),
 	}
 	if ref := httpxFirst(res.ExternalReference, req.Reference); ref != "" {
 		out.Raw["externalReference"] = ref
@@ -160,7 +169,7 @@ func (p *Provider) VerifyCharge(ctx context.Context, statusRef, merchantRef stri
 		return payment.ChargeStatus{}, err
 	}
 
-	st := payment.ChargeStatus{Status: payment.StatusPending, InvoiceURL: res.InvoiceURL}
+	st := payment.ChargeStatus{Status: payment.StatusPending, InvoiceURL: res.InvoiceURL, Split: splitDe(res.Split)}
 	if s := payment.ParseStatus(res.Status); s != "" {
 		st.Status = s
 	}
@@ -232,6 +241,7 @@ func (p *Provider) ParseWebhookWithHeaders(payload []byte, headers map[string]st
 		Reference:  httpxFirst(ev.ExternalReference, ev.MerchantTransactionID),
 		InvoiceURL: ev.InvoiceURL,
 		Raw:        map[string]any{"operationStatus": ev.OperationStatus},
+		Split:      splitDe(ev.Split),
 	}
 	if ev.Event != "" {
 		out.Raw["event"] = ev.Event

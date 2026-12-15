@@ -212,6 +212,10 @@ type ChargeResult struct {
 	SubscriptionRef string
 	CustomerRef     string
 
+	// Split é o estado da repartição, numa cobrança com [Split] a que o
+	// gateway já respondeu.
+	Split *SplitStatus
+
 	// Raw guarda a resposta original para diagnóstico e para campos que ainda
 	// não têm lugar próprio aqui.
 	Raw map[string]any
@@ -248,6 +252,8 @@ type ChargeStatus struct {
 	// a avaliação não se conseguiu ler: é um sinal, e nunca uma razão para não
 	// confirmar o que o gateway diz que está pago.
 	RiskLevel string
+	// Split é o estado da repartição, quando a cobrança foi repartida.
+	Split *SplitStatus
 	// Raw guarda a resposta original.
 	Raw map[string]any
 }

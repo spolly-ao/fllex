@@ -117,6 +117,9 @@ type Event struct {
 	// Metadata são os pares livres que seguiram na cobrança e voltam aqui.
 	Metadata map[string]string
 
+	// Split é o estado da repartição, quando o aviso o traz.
+	Split *SplitStatus
+
 	// Raw é o corpo original, para diagnóstico.
 	Raw map[string]any
 }

@@ -130,7 +130,8 @@ func IsRetryable(err error) bool {
 		errors.Is(err, ErrMandateNotActive),
 		errors.Is(err, ErrAmountNotPositive),
 		errors.Is(err, ErrInsufficientFunds),
-		errors.Is(err, ErrExpired):
+		errors.Is(err, ErrExpired),
+		errors.Is(err, ErrSplitRefused):
 		return false
 	}
 	return true
